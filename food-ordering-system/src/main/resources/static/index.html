@@ -3,123 +3,264 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Food Ordering System Admin Console</title>
+    <title>🍔 Food Ordering System Management</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        .menu-card img {
-            height: 200px;
-            object-fit: cover;
-        }
-        .category-badge {
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-        .category-badge:hover {
-            transform: scale(1.05);
-        }
+        body { background-color: #f8f9fa; }
+        .hero-section { background: linear-gradient(135deg, #111, #222); color: white; padding: 40px 0; margin-bottom: 30px; }
+        .card { transition: transform 0.2s, box-shadow 0.2s; border: none; border-radius: 12px; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .card-img-top { height: 200px; object-fit: cover; border-top-left-radius: 12px; border-top-right-radius: 12px; }
+        .badge-category { font-size: 0.85rem; padding: 5px 12px; border-radius: 20px; }
     </style>
 </head>
-<body class="bg-light">
+<body>
 
-<nav class="navbar navbar-dark bg-dark">
-    <div class="container">
-        <a class="navbar-brand" href="#">🍔 Food Ordering System Management</a>
-    </div>
-</nav>
+<div class="hero-section text-center">
+    <h1 class="display-5 fw-bold">🍔 Food Ordering System Dashboard</h1>
+    <p class="lead">Select your items, enter details, and place your order live</p>
+</div>
 
-<div class="container my-5">
-    <div class="mb-5">
-        <h2 class="mb-3">Filter by Category</h2>
-        <div id="category-list" class="d-flex gap-2 flex-wrap">
+<div class="container mb-5">
+    <div class="row">
+
+        <div class="col-lg-8">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h3 class="fw-bold mb-0 text-dark">Menu Items</h3>
+                <div id="category-buttons" class="btn-group gap-2">
+                    <button class="btn btn-outline-dark rounded-pill active" onclick="filterMenu('all', this)">Show All</button>
+                </div>
+            </div>
+
+            <div id="menu-grid" class="row row-cols-1 row-cols-md-2 g-4">
+            </div>
         </div>
-    </div>
 
-    <hr>
+        <div class="col-lg-4">
+            <div class="card shadow-sm p-4 sticky-top" style="top: 20px;">
+                <h4 class="fw-bold mb-3 border-bottom pb-2 text-primary">🛒 Your Checkout Cart</h4>
 
-    <div class="mt-5">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2>Menu Items</h2>
-            <button class="btn btn-primary" onclick="loadAllMenus()">Show All Menus</button>
+                <div class="mb-3">
+                    <label for="customerName" class="form-label fw-semibold">Customer Name:</label>
+                    <input type="text" id="customerName" class="form-control" placeholder="Enter name for order..." required>
+                </div>
+
+                <h5 class="fw-bold mt-4">Selected Items:</h5>
+                <div id="cart-summary" class="list-group mb-3 text-muted small">
+                    <p class="text-center italic py-2">No items selected yet. Use the plus/minus buttons on menu cards to add.</p>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-4">
+                    <h5 class="fw-bold mb-0">Total Price:</h5>
+                    <h4 class="fw-bold mb-0 text-success" id="cart-total">R0.00</h4>
+                </div>
+
+                <button class="btn btn-primary btn-lg w-100 rounded-pill shadow-sm" onclick="submitOrder()">
+                    🚀 Place Live Order
+                </button>
+                <div id="order-status-msg" class="mt-3 text-center fw-semibold"></div>
+            </div>
         </div>
 
-        <div id="menu-grid" class="row row-cols-1 row-cols-md-3 g-4">
-        </div>
     </div>
 </div>
 
 <script>
-    const API_BASE_URL = 'http://localhost:8085/api';
+    const API_BASE = "http://localhost:8085/api";
+    let allMenuItems = [];
+    let currentCart = {}; // Map matching: menuId -> quantity
 
-    // Fetch and display all menu items
-    function loadAllMenus() {
-        fetch(`${API_BASE_URL}/menus`)
-            .then(response => response.json())
-            .then(menus => displayMenus(menus))
-            .catch(error => console.error('Error fetching menus:', error));
+    // Initialize and load UI components on load
+    document.addEventListener("DOMContentLoaded", () => {
+        loadCategories();
+        loadMenuItems();
+    });
+
+    // 1. Fetch Categories dynamically from database API
+    function loadCategories() {
+        fetch(`${API_BASE}/categories`)
+            .then(res => res.json())
+            .then(categories => {
+                const btnContainer = document.getElementById("category-buttons");
+                categories.forEach(cat => {
+                    const btn = document.createElement("button");
+                    btn.className = "btn btn-outline-dark rounded-pill";
+                    btn.innerText = cat.name;
+                    btn.onclick = () => filterMenu(cat.name, btn);
+                    btnContainer.appendChild(btn);
+                });
+            })
+            .catch(err => console.error("Error fetching categories:", err));
     }
 
-    // Fetch and display menus belonging to a specific category
-    function loadMenusByCategory(categoryId) {
-        fetch(`${API_BASE_URL}/menus/category/${categoryId}`)
-            .then(response => response.json())
-            .then(menus => displayMenus(menus))
-            .catch(error => console.error('Error fetching filtered menus:', error));
+    // 2. Fetch Menu Items dynamically from database API
+    function loadMenuItems() {
+        fetch(`${API_BASE}/menus`)
+            .then(res => res.json())
+            .then(data => {
+                allMenuItems = data;
+                renderMenuCards(allMenuItems);
+            })
+            .catch(err => console.error("Error fetching menus:", err));
     }
 
-    // Helper function to render menu objects as HTML cards
-    function displayMenus(menus) {
-        const menuGrid = document.getElementById('menu-grid');
-        menuGrid.innerHTML = ''; // Clear previous items
+    // 3. Render Food Cards with Quantity selectors
+    function renderMenuCards(items) {
+        const grid = document.getElementById("menu-grid");
+        grid.innerHTML = "";
 
-        if (menus.length === 0) {
-            menuGrid.innerHTML = '<div class="col-12"><p class="text-muted">No menu items found for this selection.</p></div>';
+        if(items.length === 0) {
+            grid.innerHTML = `<div class="col-12 text-center my-4 text-muted">No dishes listed under this category.</div>`;
             return;
         }
 
-        menus.forEach(item => {
-            const card = `
+        items.forEach(dish => {
+            const qty = currentCart[dish.id] || 0;
+            const cardHtml = `
                 <div class="col">
-                    <div class="card h-100 shadow-sm menu-card">
-                        <img src="${item.imageUrl || 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085'}" class="card-img-top" alt="${item.name}">
-                        <div class="card-body">
-                            <h5 class="card-title">${item.name}</h5>
-                            <p class="card-text text-muted">${item.description || 'No description available.'}</p>
-                        </div>
-                        <div class="card-footer d-flex justify-content-between align-items-center bg-white border-top-0">
-                            <span class="badge bg-success fs-6">R ${item.price.toFixed(2)}</span>
-                            <small class="text-muted">Category ID: ${item.category ? item.category.id : 'N/A'}</small>
+                    <div class="card h-100 shadow-sm border-0">
+                        <img src="${dish.imageUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c'}" class="card-img-top" alt="${dish.name}">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="card-title fw-bold mb-0">${dish.name}</h5>
+                                <span class="badge bg-warning text-dark badge-category">${dish.category ? dish.category.name : 'Unassigned'}</span>
+                            </div>
+                            <p class="card-text text-muted small flex-grow-1">${dish.description || 'No description available for this delicious selection.'}</p>
+                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                <span class="h5 fw-bold text-success mb-0">R${parseFloat(dish.price).toFixed(2)}</span>
+
+                                <div class="input-group input-group-sm style="width: 110px;">
+                                    <button class="btn btn-outline-secondary px-2" type="button" onclick="updateQty(${dish.id}, -1)">-</button>
+                                    <span class="form-control text-center fw-bold bg-white" id="qty-display-${dish.id}">${qty}</span>
+                                    <button class="btn btn-outline-secondary px-2" type="button" onclick="updateQty(${dish.id}, 1)">+</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             `;
-            menuGrid.innerHTML += card;
+            grid.insertAdjacentHTML('beforeend', cardHtml);
         });
     }
 
-    // Fetch active categories to show filter badges on page load
-    function loadCategories() {
-        fetch(`${API_BASE_URL}/categories`)
-            .then(response => response.json())
-            .then(categories => {
-                const catList = document.getElementById('category-list');
-                catList.innerHTML = '';
-                categories.forEach(cat => {
-                    const badge = `
-                        <span class="badge bg-secondary p-2.5 category-badge fs-6" onclick="loadMenusByCategory(${cat.id})">
-                            ${cat.name}
-                        </span>
-                    `;
-                    catList.innerHTML += badge;
-                });
-            })
-            .catch(error => console.error('Error fetching categories:', error));
+    // 4. Update cart memory mappings and price math values
+    function updateQty(menuId, change) {
+        let currentQty = currentCart[menuId] || 0;
+        currentQty += change;
+
+        if (currentQty <= 0) {
+            delete currentCart[menuId];
+        } else {
+            currentCart[menuId] = currentQty;
+        }
+
+        // Sync visual display text quickly on card
+        const counterSpan = document.getElementById(`qty-display-${menuId}`);
+        if (counterSpan) counterSpan.innerText = currentCart[menuId] || 0;
+
+        refreshCartSummary();
     }
 
-    // Run these immediately when the browser tab opens
-    window.onload = function() {
-        loadCategories();
-        loadAllMenus();
-    };
+    // 5. Build Cart details side panel lists
+    function refreshCartSummary() {
+        const container = document.getElementById("cart-summary");
+        const totalText = document.getElementById("cart-total");
+        container.innerHTML = "";
+
+        let currentTotal = 0;
+        const itemsInCart = Object.keys(currentCart);
+
+        if(itemsInCart.length === 0) {
+            container.innerHTML = `<p class="text-center italic py-2">No items selected yet. Use the plus/minus buttons on menu cards to add.</p>`;
+            totalText.innerText = "R0.00";
+            return;
+        }
+
+        itemsInCart.forEach(id => {
+            const item = allMenuItems.find(d => d.id == id);
+            if(item) {
+                const qty = currentCart[id];
+                const itemCost = item.price * qty;
+                currentTotal += itemCost;
+
+                const row = document.createElement("div");
+                row.className = "d-flex justify-content-between align-items-center border-bottom py-2";
+                row.innerHTML = `<span><strong>${qty}x</strong> ${item.name}</span><span class="text-dark">R${itemCost.toFixed(2)}</span>`;
+                container.appendChild(row);
+            }
+        });
+
+        totalText.innerText = `R${currentTotal.toFixed(2)}`;
+    }
+
+    // 6. Filter items dynamically using category buttons
+    function filterMenu(categoryName, element) {
+        document.querySelectorAll("#category-buttons .btn").forEach(btn => btn.classList.remove("active"));
+        element.classList.add("active");
+
+        if (categoryName === 'all') {
+            renderMenuCards(allMenuItems);
+        } else {
+            const filtered = allMenuItems.filter(item => item.category && item.category.name === categoryName);
+            renderMenuCards(filtered);
+        }
+    }
+
+    // 7. Submit order transaction request payload via POST endpoint
+    function submitOrder() {
+        const customerName = document.getElementById("customerName").value.trim();
+        const statusMsg = document.getElementById("order-status-msg");
+
+        if(!customerName) {
+            statusMsg.style.color = "red";
+            statusMsg.innerText = "⚠️ Please fill in a Customer Name before checking out.";
+            return;
+        }
+
+        const itemKeys = Object.keys(currentCart);
+        if(itemKeys.length === 0) {
+            statusMsg.style.color = "red";
+            statusMsg.innerText = "⚠️ Your cart is completely empty!";
+            return;
+        }
+
+        // Build payload layout matching Spring Boot OrderCreationPayload helper structure
+        const payload = {
+            customerName: customerName,
+            items: itemKeys.map(id => ({
+                menuId: parseInt(id),
+                quantity: currentCart[id]
+            }))
+        };
+
+        statusMsg.style.color = "blue";
+        statusMsg.innerText = "Processing checkout transmission...";
+
+        fetch(`${API_BASE}/orders`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        })
+        .then(res => {
+            if(res.ok) return res.json();
+            throw new Error("API rejected transmission transaction");
+        })
+        .then(savedOrder => {
+            statusMsg.style.color = "green";
+            statusMsg.innerText = `✅ Order successfully created! Order ID: #${savedOrder.id}`;
+
+            // Reset cart details completely
+            currentCart = {};
+            document.getElementById("customerName").value = "";
+            refreshCartSummary();
+            renderMenuCards(allMenuItems);
+        })
+        .catch(err => {
+            console.error(err);
+            statusMsg.style.color = "red";
+            statusMsg.innerText = "❌ Failed to place checkout order. Is backend server alive?";
+        });
+    }
 </script>
 </body>
 </html>
