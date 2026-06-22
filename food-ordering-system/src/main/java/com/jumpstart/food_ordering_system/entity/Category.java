@@ -7,11 +7,7 @@
 
 package com.jumpstart.food_ordering_system.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 
 @Entity
 @Table(name = "category")
@@ -49,6 +45,7 @@ public class Category {
     }
 
 
-
+    @OneToMany(mappedBy = "category", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private java.util.List<Menu> menus;
 
 }
