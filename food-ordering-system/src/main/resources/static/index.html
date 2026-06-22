@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Ordering System Admin Console</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .menu-card img {
+            height: 200px;
+            object-fit: cover;
+        }
+        .category-badge {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .category-badge:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="#">🍔 Food Ordering System Management</a>
+    </div>
+</nav>
+
+<div class="container my-5">
+    <div class="mb-5">
+        <h2 class="mb-3">Filter by Category</h2>
+        <div id="category-list" class="d-flex gap-2 flex-wrap">
+        </div>
+    </div>
+
+    <hr>
+
+    <div class="mt-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Menu Items</h2>
+            <button class="btn btn-primary" onclick="loadAllMenus()">Show All Menus</button>
+        </div>
+
+        <div id="menu-grid" class="row row-cols-1 row-cols-md-3 g-4">
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_BASE_URL = 'http://localhost:8085/api';
+
+    // Fetch and display all menu items
+    function loadAllMenus() {
+        fetch(`${API_BASE_URL}/menus`)
+            .then(response => response.json())
+            .then(menus => displayMenus(menus))
+            .catch(error => console.error('Error fetching menus:', error));
+    }
+
+    // Fetch and display menus belonging to a specific category
+    function loadMenusByCategory(categoryId) {
+        fetch(`${API_BASE_URL}/menus/category/${categoryId}`)
+            .then(response => response.json())
+            .then(menus => displayMenus(menus))
+            .catch(error => console.error('Error fetching filtered menus:', error));
+    }
+
+    // Helper function to render menu objects as HTML cards
+    function displayMenus(menus) {
+        const menuGrid = document.getElementById('menu-grid');
+        menuGrid.innerHTML = ''; // Clear previous items
+
+        if (menus.length === 0) {
+            menuGrid.innerHTML = '<div class="col-12"><p class="text-muted">No menu items found for this selection.</p></div>';
+            return;
+        }
+
+        menus.forEach(item => {
+            const card = `
+                <div class="col">
+                    <div class="card h-100 shadow-sm menu-card">
+                        <img src="${item.imageUrl || 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085'}" class="card-img-top" alt="${item.name}">
+                        <div class="card-body">
+                            <h5 class="card-title">${item.name}</h5>
+                            <p class="card-text text-muted">${item.description || 'No description available.'}</p>
+                        </div>
+                        <div class="card-footer d-flex justify-content-between align-items-center bg-white border-top-0">
+                            <span class="badge bg-success fs-6">R ${item.price.toFixed(2)}</span>
+                            <small class="text-muted">Category ID: ${item.category ? item.category.id : 'N/A'}</small>
+                        </div>
+                    </div>
+                </div>
+            `;
+            menuGrid.innerHTML += card;
+        });
+    }
+
+    // Fetch active categories to show filter badges on page load
+    function loadCategories() {
+        fetch(`${API_BASE_URL}/categories`)
+            .then(response => response.json())
+            .then(categories => {
+                const catList = document.getElementById('category-list');
+                catList.innerHTML = '';
+                categories.forEach(cat => {
+                    const badge = `
+                        <span class="badge bg-secondary p-2.5 category-badge fs-6" onclick="loadMenusByCategory(${cat.id})">
+                            ${cat.name}
+                        </span>
+                    `;
+                    catList.innerHTML += badge;
+                });
+            })
+            .catch(error => console.error('Error fetching categories:', error));
+    }
+
+    // Run these immediately when the browser tab opens
+    window.onload = function() {
+        loadCategories();
+        loadAllMenus();
+    };
+</script>
+</body>
+</html>
